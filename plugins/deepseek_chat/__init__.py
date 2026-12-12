@@ -177,10 +177,9 @@ driver = get_driver()
 @driver.on_startup
 async def _on_startup() -> None:
     logger.info("deepseek_chat 已加载 | %s", settings.safe_repr())
-    if not settings.api_key:
-        logger.error("DEEPSEEK_API_KEY 未设置，机器人不会回复")
-    if not settings.allowed_groups:
-        logger.warning("BOT_ALLOWED_GROUPS 为空：任意群 @ 都会触发回复")
+    # 参数合理性检查：不阻止启动，但要让问题在日志里一眼可见
+    for note in settings.check():
+        logger.warning("配置检查: %s", note)
 
 
 @driver.on_shutdown

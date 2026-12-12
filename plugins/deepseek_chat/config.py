@@ -169,3 +169,44 @@ class Settings:
             f"allowed_groups={sorted(self.allowed_groups) or '不限制'}, "
             f"rate={self.rate_limit}/{self.rate_window}s)"
         )
+
+    def check(self) -> list[str]:
+        """检查明显不合理的参数，返回可读告警（不抛错）。
+
+        启动时会把每一条打成 WARNING；tools/show_config.py 也会打印。
+        """
+        notes: list[str] = []
+
+        if not self.api_key:
+            notes.append(
+                "未配置 API Key（DEEPSEEK_API_KEY 或 secrets/deepseek_api_key.txt），"
+                "机器人不会回复"
+            )
+        if self.rate_limit < 1:
+            notes.append(f"BOT_RATE_LIMIT={self.rate_limit} < 1，等于禁用所有回复")
+        if self.rate_window < 1:
+            notes.append(f"BOT_RATE_WINDOW={self.rate_window:g} < 1，几乎必然触发限流")
+        if self.max_tokens < 1:
+            notes.append(f"DEEPSEEK_MAX_TOKENS={self.max_tokens} < 1，模型会返回空")
+        elif self.max_tokens > 4000:
+            notes.append(f"DEEPSEEK_MAX_TOKENS={self.max_tokens} 偏高，单次成本可能失控")
+        if self.max_history_chars > 20000:
+            notes.append(
+                f"BOT_MAX_HISTORY_CHARS={self.max_history_chars} 偏大，输入成本会显著上升"
+            )
+        if self.reply_max_len > 2000:
+            notes.append(f"BOT_REPLY_MAX_LEN={self.reply_max_len} 偏大，群里会刷屏")
+        if self.session_ttl < 60:
+            notes.append(f"BOT_SESSION_TTL={self.session_ttl:g}s 偏短，几乎记不住上文")
+        if not 0 <= self.temperature <= 2:
+            notes.append(f"DEEPSEEK_TEMPERATURE={self.temperature} 超出常见范围 0~2")
+        if self.timeout < 5:
+            notes.append(f"DEEPSEEK_TIMEOUT={self.timeout:g}s 偏短，长回答可能被截断")
+        if not self.allowed_groups:
+            notes.append("BOT_ALLOWED_GROUPS 为空：任何群 @ 都会触发回复")
+        if len(self.system_prompt) > 3000:
+            notes.append(
+                f"人设 {len(self.system_prompt)} 字偏长，每次请求都会带上，成本更高"
+            )
+        return notes
+

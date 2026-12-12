@@ -87,6 +87,68 @@ def test_safe_repr_hides_key() -> None:
     assert "已设置" in text
 
 
+def _sane_env(**overrides) -> dict[str, str]:
+    env = {
+        "DEEPSEEK_API_KEY": "sk-x",
+        "BOT_ALLOWED_GROUPS": "123",
+        "BOT_RATE_LIMIT": "10",
+        "BOT_RATE_WINDOW": "60",
+        "DEEPSEEK_MAX_TOKENS": "800",
+        "BOT_MAX_HISTORY_CHARS": "4000",
+        "BOT_REPLY_MAX_LEN": "500",
+        "BOT_SESSION_TTL": "1800",
+        "DEEPSEEK_TIMEOUT": "60",
+        "DEEPSEEK_TEMPERATURE": "1.3",
+    }
+    env.update({k: str(v) for k, v in overrides.items()})
+    return env
+
+
+def test_check_passes_on_sane_config() -> None:
+    assert Settings.from_env(_sane_env()).check() == []
+
+
+def test_check_flags_bad_rate_limit() -> None:
+    notes = " ".join(Settings.from_env(_sane_env(BOT_RATE_LIMIT=0)).check())
+    assert "BOT_RATE_LIMIT" in notes
+
+
+def test_check_flags_bad_window_and_timeout() -> None:
+    notes = " ".join(
+        Settings.from_env(_sane_env(BOT_RATE_WINDOW=0, DEEPSEEK_TIMEOUT=1)).check()
+    )
+    assert "BOT_RATE_WINDOW" in notes
+    assert "DEEPSEEK_TIMEOUT" in notes
+
+
+def test_check_flags_missing_key() -> None:
+    env = _sane_env()
+    env["DEEPSEEK_API_KEY"] = ""
+    env["DEEPSEEK_KEY_FILE"] = "no/such/file.txt"
+    notes = " ".join(Settings.from_env(env).check())
+    assert "API Key" in notes
+
+
+def test_check_flags_empty_group_whitelist() -> None:
+    notes = " ".join(Settings.from_env(_sane_env(BOT_ALLOWED_GROUPS="")).check())
+    assert "BOT_ALLOWED_GROUPS" in notes
+
+
+def test_check_flags_oversized_values() -> None:
+    notes = " ".join(
+        Settings.from_env(
+            _sane_env(
+                DEEPSEEK_MAX_TOKENS=9000,
+                BOT_REPLY_MAX_LEN=5000,
+                BOT_MAX_HISTORY_CHARS=99999,
+                BOT_SESSION_TTL=5,
+            )
+        ).check()
+    )
+    for token in ("MAX_TOKENS", "REPLY_MAX_LEN", "MAX_HISTORY_CHARS", "SESSION_TTL"):
+        assert token in notes
+
+
 if __name__ == "__main__":
     failures = 0
     for name, fn in sorted(globals().items()):
