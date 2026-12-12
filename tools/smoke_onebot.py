@@ -202,7 +202,9 @@ async def interactive(cli: OneBotClient, show_raw: int) -> None:
             print(f"[原始事件 #{seen}] {json.dumps(event, ensure_ascii=False)[:600]}")
             seen += 1
 
-        if post_type != "message":
+        # 机器人自己发出的消息，在 OneBot v11（go-cqhttp 扩展）里是 "message_sent"
+        is_self = post_type == "message_sent"
+        if post_type not in ("message", "message_sent"):
             print(f"[事件] {post_type} {event.get('notice_type') or event.get('request_type', '')}")
             continue
 
@@ -212,7 +214,8 @@ async def interactive(cli: OneBotClient, show_raw: int) -> None:
         text = plain_text(event)
         ats = extract_at_qqs(event)
 
-        print(f"[消息] {msg_type} 群={gid or '-'} 用户={uid} @={ats or '-'} | {text}")
+        tag = " （自己发的）" if is_self else ""
+        print(f"[消息] {msg_type} 群={gid or '-'} 用户={uid} @={ats or '-'}{tag} | {text}")
 
         if not text.startswith(REPLY_PREFIX):
             continue
