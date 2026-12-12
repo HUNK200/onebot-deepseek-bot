@@ -127,7 +127,7 @@ qq_bot/
 
 ```powershell
 pip install websockets
-cd E:\Other_Project\qq_bot
+cd <REPO>
 python tools\smoke_onebot.py --ws ws://127.0.0.1:3001 `
     --token-json "NeroNet/app/*/data/config/onebot_*.json" --probe
 ```

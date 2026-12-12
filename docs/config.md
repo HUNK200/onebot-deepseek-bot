@@ -149,7 +149,7 @@ BOT_REPLY_MAX_LEN=200
 ## 5. 验证是否生效
 
 ```powershell
-cd E:\Other_Project\qq_bot
+cd <REPO>
 python tools\show_config.py
 ```
 

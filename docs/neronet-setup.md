@@ -72,7 +72,7 @@ Get-FileHash .\NeroNet.zip -Algorithm SHA256
 
 ```powershell
 # 解压到位（路径不要有中文/空格）
-Expand-Archive NeroNet.zip -DestinationPath E:\Other_Project\qq_bot\NeroNet\app
+Expand-Archive NeroNet.zip -DestinationPath <REPO>\NeroNet\app
 ```
 
 | 项 | 说明 |
@@ -118,7 +118,7 @@ NeroNet 已启动。状态：已就绪
 ### 4.1 用脚本直接读 token（避开 PowerShell 编码坑）
 
 ```powershell
-cd E:\Other_Project\qq_bot
+cd <REPO>
 python tools\smoke_onebot.py --ws ws://127.0.0.1:3001 --token-json "NeroNet/app/*/data/config/onebot_*.json" --probe
 ```
 
