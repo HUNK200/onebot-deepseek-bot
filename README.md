@@ -48,7 +48,7 @@
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | **Phase 0** | QQ 环境锁定：备份、封锁热更新、版本台账 | ✅ 完成 |
-| **Phase 0.5** | **LLBot 接入验证**：LiteLoaderQQNT + 插件 + 冒烟 7 项 | 🔄 进行中 |
+| **Phase 0.5** | **LLBot 接入验证**：LiteLoaderQQNT + 插件 + 冒烟 7 项 | 🔄 进行中<br>校验补丁 ✅ · LiteLoader ✅ · 详见 [docs/llbot-setup.md](docs/llbot-setup.md) |
 | Phase 1 | DeepSeek 客户端（`AsyncOpenAI` + 重试 + usage） | ⬜ 待开始 |
 | Phase 2 | 对话 MVP（@ 触发 + 引用回复 + 群白名单） | ⬜ 待开始 |
 | Phase 3 | 记忆与稳定性（多轮 / TTL / 并发锁 / 限流） | ⬜ 待开始 |

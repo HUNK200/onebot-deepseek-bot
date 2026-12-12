@@ -41,6 +41,14 @@
 - 9.9.27 比主流协议端面向的版本**更老**，可能不在任何工具的测试矩阵内
 - 腾讯随时可能在服务端拒绝该版本登录（见 §5）
 
+### 1.3 实测发现（重要）
+
+| 日期 | 发现 | 影响 |
+|---|---|---|
+| 2026-12-12 | **修改 `resources\app\package.json` 的 `main` 后启动 QQ，报「文件已损坏」；还原后恢复正常** | **9.9.27 已具备启动时的完整性校验**（原以为仅 9.9.37 才有）。因此任何「改 QQ 文件」的注入方案都必须先绕过校验，「绕过文件校验」是**必需步骤**而非可选 |
+| 2026-12-12 | LLBot 走 LiteLoaderQQNT，而 LiteLoaderQQNT 的标准安装方式就是改 `package.json` 的 `main` | 冲突点明确：**必须先打校验补丁，再改 main** |
+| 2026-12-12 | 回滚（还原 `package.json` + 删除 `app_launcher\`）可完全恢复正常 | 基线可恢复，试验成本可控 |
+
 ---
 
 ## 2. 备份清单
@@ -166,20 +174,27 @@ Resolve-DnsName qq.com -ErrorAction SilentlyContinue | Select-Object -First 2 Na
 | 6 | 发图片 | — | |
 | 7 | 断线重连 | — | |
 
-### 6.2 LLBot / LiteLoaderQQNT 改动清单（安装后填写）
+### 6.2 LLBot / LiteLoaderQQNT 改动清单（已登记）
 
 > ⚠️ LiteLoaderQQNT 会**修改 QQ 安装目录**，导致 §1 中「全部文件 2026/3/3」的基线失效。
 > 安装前必须整目录备份；安装后逐项登记被改动的文件，以便一键还原。
+> 详细步骤与实测记录见 [llbot-setup.md](./llbot-setup.md)。
 
 | 项 | 值 |
 |---|---|
-| 安装时刻 | 待填 |
-| LiteLoaderQQNT 版本 | 待填 |
-| LLBot 版本 | 待填 |
-| 被改动的 QQ 文件（路径 + 原时间戳 → 新时间戳） | 待填 |
-| 被新增的文件 / 目录 | 待填 |
-| LLBot 数据目录 | 待填（含配置、插件、日志） |
-| 还原方法 | 待填（从 `vendor\QQNT-*.zip` 覆盖 + 删除新增项） |
+| 安装时刻 | 2026-12-12 15:10 |
+| LiteLoaderQQNT | **1.4.1**（MIT） |
+| 安装目录 | `<仓库路径>\LLQQNT` |
+| 插件目录 | `<仓库路径>\LLQQNT\plugins\`（由 LiteLoader 自动创建） |
+| LLBot 版本 | 待填（阶段 D） |
+| 补丁工具 | `QQNTPatcher.exe`（自报签名 `QQNT Patcher · By sysR@M`） |
+| 补丁 · `QQNT.dll` | `<VER>\QQNT.dll` @ `0x004D1BC7`；`A7FDBCA3…` → `C866B863…` |
+| 补丁 · `wrapper.node` | `<APP>\wrapper.node` @ `0x0344E845`；`586F2284…` → `28ED18D7…` |
+| 未打补丁 | `QQ.exe`（`Sig not Found`） |
+| 新增文件 | `<APP>\app_launcher\LiteLoader.js`（一行 `require`） |
+| 修改文件 | `<APP>\package.json` 的 `main` → `./app_launcher/LiteLoader.js` |
+| 原始文件备份 | `vendor\qqnt-orig\`（`QQNT.dll` / `wrapper.node` / `package.json`） |
+| 还原方法 | 见 [llbot-setup.md §8 回滚](./llbot-setup.md#8-回滚) |
 
 > ⚠️ LLBot 的 WebUI Token、配置里的账号信息属于敏感数据，**不得粘贴到本文件**。
 

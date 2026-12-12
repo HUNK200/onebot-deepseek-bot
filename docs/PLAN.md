@@ -181,6 +181,9 @@
 
 ### Phase 0.5：LLBot 接入验证 🔄 进行中
 
+> 详细操作手册与实测记录：[llbot-setup.md](./llbot-setup.md)
+> 进度：快照 ✅ · 完整性校验补丁 ✅ · LiteLoaderQQNT 加载 ✅ · LLBot 插件 ⬜ · OneBot 11 ⬜ · 冒烟 ⬜
+
 | 项 | 内容 |
 |---|---|
 | 目标 | 让 QQ 通过 LLBot 暴露 OneBot v11 接口，并能正常收发群消息 |
