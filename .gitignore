@@ -1,0 +1,44 @@
+# 备份与隔离包：体积巨大（约 2.8 GB），绝不入库
+vendor/
+quarantine/
+
+# 密钥与本地配置
+.env
+.env.*
+!.env.example
+
+# 含真实值的本地记录（备份路径、校验值、QQ 号、Token 等），绝不入库
+docs/local/
+*.local.md
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 运行时产物
+logs/
+*.log
+data/
+*.session
+*.db
+*.sqlite3
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
