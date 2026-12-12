@@ -51,11 +51,11 @@
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | **Phase 0** | QQ 环境锁定：备份、封锁热更新、绕过完整性校验 | ✅ 完成 |
-| **Phase 0.5** | **NeroNet 接入**：解压 → 自动识别 QQ → OneBot 收发验证 | ✅ 完成<br>详见 [docs/neronet-setup.md](docs/neronet-setup.md) |
-| Phase 1 | DeepSeek 客户端（`AsyncOpenAI` + 重试 + usage） | ⬜ 下一步 |
-| Phase 2 | 对话 MVP（@ 触发 + 引用回复 + 群白名单） | ⬜ |
-| Phase 3 | 记忆与稳定性（多轮 / TTL / 并发锁 / 限流） | ⬜ |
-| Phase 4 | 上线加固（自启 / 看门狗 / 日志） | ⬜ |
+| **Phase 0.5** | **NeroNet 接入**：解压 → 自动识别 QQ → OneBot 收发验证 | ✅ 完成<br>小号实测：真实 `post_type=message` 路径通过<br>详见 [docs/qq-connect.md](docs/qq-connect.md) |
+| **Phase 1** | DeepSeek 客户端（`AsyncOpenAI` + 重试 + usage） | ✅ 完成 + 真机验证 |
+| **Phase 2** | 对话 MVP（@ 触发 + 引用回复 + 群白名单） | ✅ 完成 + 群内实测通过 |
+| **Phase 3** | 记忆与稳定性（多轮 / TTL / 并发锁 / 限流） | ✅ 完成（38 项单测） |
+| Phase 4 | 上线加固（自启 / 看门狗 / 日志） | ⬜ 下一步 |
 | Phase 5 | 可选扩展（函数调用 / 图片理解 / 多人设） | ⬜ |
 
 ### 技术选型一览

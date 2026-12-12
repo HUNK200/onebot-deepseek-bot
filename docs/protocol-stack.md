@@ -160,7 +160,7 @@ Resolve-DnsName qq.com -ErrorAction SilentlyContinue | Select-Object -First 2 Na
 
 | 日期 | 协议端 | 版本 | 来源 | SHA256 | 支持 QQ 版本 | 冒烟 7 项 | 状态 |
 |---|---|---|---|---|---|---|---|
-| 2026-12-12 | **NeroNet** | **2.2.2** | `RinkaSK/NeroNet` · 自定义许可 | `d39d0bda…8eebf7`（官方 SHA256SUMS） | ✅ **9.9.27-45758**（首次启动自动识别成功） | **5/7**：登录信息 / 收群消息 / 发消息 / @ 段 / reply 段 ✅；图片、断线重连待测 | 🟢 **在用** |
+| 2026-12-12 | **NeroNet** | **2.2.2** | `RinkaSK/NeroNet` · 自定义许可 | `d39d0bda…8eebf7`（官方 SHA256SUMS） | ✅ **9.9.27-45758**（首次启动自动识别成功） | **5/7**：登录信息 / 收群消息 / 发消息 / @ 段 / reply 段 ✅（**已用主号 @ 小号，走真实 `post_type=message` 路径验证**）；图片、断线重连待测 | 🟢 **在用**（机器人 = 小号，`reportSelfMessage=false`） |
 | 2026-12-12 | LLBot (LuckyLilliaBot) | v9.0.13 | `LuckyLilliaDev/LuckyLilliaBot` · GPL-2.0 | 包已下载未入库 | 未验证 | 未测 | ⏸ 挂起（NTQQ 插件需 Auth Token + 人工审核） |
 
 ### 6.1 冒烟验收记录
