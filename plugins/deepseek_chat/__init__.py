@@ -69,12 +69,31 @@ def _session_key(event: MessageEvent) -> tuple:
     return ("private", event.user_id)
 
 
+_warned_groups: set[int] = set()
+
+
 def _group_allowed(event: MessageEvent) -> bool:
+    """群白名单。
+
+    不在白名单的群只在**首次遇到时告警一次**（避免刷屏），并且日志里带上
+    当前白名单和修复方法——之前这里用 debug 级静默 return，导致「换了群
+    就不回话」看起来像 bug。
+    """
     if not isinstance(event, GroupMessageEvent):
         return True
     if not settings.allowed_groups:
         return True
-    return event.group_id in settings.allowed_groups
+    if event.group_id in settings.allowed_groups:
+        return True
+    if event.group_id not in _warned_groups:
+        _warned_groups.add(event.group_id)
+        logger.warning(
+            "群 %s 不在白名单，已忽略。当前白名单 %s；"
+            "要启用请把该群号加进 .env 的 BOT_ALLOWED_GROUPS 后重启 bot.py",
+            event.group_id,
+            sorted(settings.allowed_groups),
+        )
+    return False
 
 
 # ------------------------------------------------------------------ 事件
@@ -86,7 +105,6 @@ chat = on_message(rule=to_me(), priority=90, block=True)
 @chat.handle()
 async def handle_chat(event: MessageEvent) -> None:
     if not _group_allowed(event):
-        logger.debug("群 %s 不在白名单", event.group_id)
         return
 
     memory.purge_expired()
