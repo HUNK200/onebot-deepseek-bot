@@ -3,6 +3,8 @@ vendor/
 quarantine/
 
 # 第三方协议端 / 插件（二进制，不入库；按台账记录的版本号另行获取）
+# 注意：NeroNet 的配置文件名含机器人 QQ 号（onebot_<QQ号>.json），绝不能入库
+NeroNet/
 LLQQNT/
 LiteLoaderQQNT/
 
