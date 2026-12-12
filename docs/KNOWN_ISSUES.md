@@ -1,0 +1,201 @@
+# 已知问题
+
+> 记录**已复现但原因未完全查清**的缺陷。
+> 每条都要写：现象 → 证据 → 判断 → 处置 → 状态。
+> 最后更新：2026-12-12
+
+---
+
+## B1：电脑睡眠导致服务中断
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 机器睡眠后，机器人不再响应；唤醒后有时能自己恢复，有时不能 |
+| 影响 | 高 —— 等于"随机宕机" |
+| 状态 | 🟡 已定位，可规避 |
+
+### 证据
+
+```
+powercfg /q SCHEME_CURRENT SUB_SLEEP STANDBYIDLE
+
+  当前交流电源设置索引: 0x00000000   ← 交流电：0 秒 = 永不睡眠 ✅
+  当前直流电源设置索引: 0x00000384   ← 电池：0x384 = 900 秒 = 15 分钟 ❌
+```
+
+另外还有独立的两项：
+
+| 项 | 含义 | 当前 |
+|---|---|---|
+| `STANDBYIDLE` | 睡眠 | AC 从不 / **DC 15 分钟** |
+| `HIBERNATEIDLE` | 休眠 | 需单独查 |
+
+### 判断
+
+- 插着电源时**本来就不会进睡眠**，所以 B1 如果发生在台式机/常插电的机器上，多半是**手动睡眠**或**合盖**造成的
+- 笔记本用电池时会 15 分钟睡眠
+
+### 处置（一次性锁死）
+
+```powershell
+# 交流电 + 电池都设为永不睡眠/休眠
+powercfg /change standby-timeout-ac 0
+powercfg /change standby-timeout-dc 0
+powercfg /change hibernate-timeout-ac 0
+powercfg /change hibernate-timeout-dc 0
+
+# 显示器可以关（不影响进程），硬盘别关
+powercfg /change monitor-timeout-ac 20
+powercfg /change monitor-timeout-dc 10
+powercfg /change disk-timeout-ac 0
+powercfg /change disk-timeout-dc 0
+```
+
+**如果是笔记本**：
+
+```powershell
+# 合盖不睡眠（只关屏）
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+powercfg /setactive SCHEME_CURRENT
+```
+
+### 残留风险
+
+即使不睡眠，**网络切换/断网**仍会掐断 WebSocket：
+
+| 连接 | 断后能否自愈 |
+|---|---|
+| NoneBot2 → NeroNet(3001) | ✅ 适配器会自动重连 |
+| NeroNet → QQ 进程 | ⚠️ 依赖注入组件，可能不自愈（需看门狗） |
+
+---
+
+## B2：QQ 进程周期性消失（原因未知）
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 运行一段时间后机器人失联；重新登录 QQ 后恢复 |
+| 影响 | 致命 —— 机器人彻底停摆，且不会自愈 |
+| 状态 | 🔴 **未定位根因**，已有缓解方向 |
+
+### 证据一：NeroNet 日志里的进程更替
+
+```
+15:55:34  NeroNet 接入 pid=32912
+17:52:14  ❌ nativeTransportFault  reason=NERONET_NATIVE_CLOSED  pid=32912
+17:52:56  NeroNet 接入 pid=14296        ← 42 秒后换了新进程
+19:57:02  ❌ nativeTransportFault  reason=NERONET_NATIVE_CLOSED  pid=14296
+21:01:51  NeroNet 接入 pid=42364        ← 又换了新进程
+```
+
+**间隔：约 2 小时 → 2 小时 → 1 小时。**
+
+`NERONET_NATIVE_CLOSED` 的含义是"注入到 QQ 里的原生传输通道关闭了"，
+最直接的解释就是 **QQ 进程本身结束了**。
+
+### 证据二：不是典型崩溃
+
+`应用日志里没有 QQ.exe 的 1000/1001 事件`（同期崩溃的是 `Wow.exe`、`explorer.exe`、`QQNTPatcher.exe`），
+也没有找到 `.dmp` 转储文件。
+
+> 如果是未捕获异常崩溃，通常会在 Application 日志留下 Event ID 1000 并带 faulting module。
+> **没有 → 更可能是"被正常结束"而不是"崩了"。**
+
+### 证据三：当前存在两个 QQ 主进程
+
+```
+主进程 28968（父 31252）启动 15:57:18  398 MB
+  └ 子进程 ×10（其中两个是 18:38、19:44 才起来的）
+主进程 42364（父 30524）启动 19:57:02  352 MB
+  └ 子进程 ×5
+```
+
+### 最可能的三个假设
+
+| # | 假设 | 支持 | 反对 |
+|---|---|---|---|
+| H1 | **多开/残留实例互踢**：同一机器上跑了多个 QQ，互相抢会话 | 证据三；间隔像"一个被踢→另一个起来" | QQ 通常会提示"当前账号已登录，无法重复登录" |
+| H2 | **腾讯风控/会话校验**：注入被识别或会话过期，客户端自行退出 | `NERONET_NATIVE_CLOSED` 很像服务端先断 | 无 crash 日志，符合"被结束" |
+| H3 | **用户手动重启**：发现机器人不响应后手动重开 QQ | 时间点集中在使用时段 | 需要你确认 |
+
+### 下次发生时，先抓现场（别急着重启）
+
+**在重启之前**执行，把输出存下来：
+
+```powershell
+cd <REPO>
+$ts = Get-Date -Format "yyyyMMdd-HHmmss"
+$out = "docs/local/qq-exit-$ts"
+
+# 1) 当前还有哪些 QQ 进程、各自什么时候启动的
+Get-CimInstance Win32_Process -Filter "Name='QQ.exe'" |
+    Select-Object ProcessId, ParentProcessId, CreationDate,
+        @{n='MemMB';e={[math]::Round($_.WorkingSetSize/1MB)}} |
+    Sort-Object CreationDate | Format-Table -AutoSize | Out-File "$out-process.txt"
+
+# 2) 谁启动的它们（看父进程是不是同一个 launcher）
+Get-CimInstance Win32_Process |
+    Where-Object { $_.ProcessId -in (Get-Process QQ).Id -or $_.Name -match 'QQEX|launcher' } |
+    Select-Object ProcessId, Name, ParentProcessId, CommandLine |
+    Out-File "$out-parents.txt"
+
+# 3) NeroNet 最近日志
+Get-Content "NeroNet\app\*\data\logs\neronet-*.log" -Tail 60 |
+    Out-File "$out-neronet.txt"
+
+# 4) 系统事件（近 30 分钟）
+Get-WinEvent -FilterHashtable @{
+    LogName='Application'; StartTime=(Get-Date).AddMinutes(-30)
+} -ErrorAction SilentlyContinue |
+    Select-Object TimeCreated, Id, ProviderName, LevelDisplayName |
+    Out-File "$out-events.txt"
+```
+
+### 立即缓解（三条，按优先级）
+
+| 顺序 | 措施 | 说明 |
+|---|---|---|
+| 1 | **保证只有一个 QQ 实例** | 出问题时先全杀，再启动一次；别多开、别留残留窗口 |
+| 2 | **看门狗**（P4） | 发现 QQ 进程消失就自动拉起 + 重接 NeroNet |
+| 3 | 记录"存活时长" | 在台账里记下每次退出时间，攒够 5 次就能看出规律 |
+
+### 目前不能排除的
+
+- 是否与**我们打的完整性校验补丁**有关（补丁让 QQ 少了一层自检，理论上更脆弱）
+- 是否与 **NeroNet 注入组件**本身有关（换协议端可对比验证）
+- 是否与**小号账号质量**有关（新号异地/异常登录更易被处置）
+
+---
+
+## B3：白名单拒绝时静默（已修复）
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 换到白名单外的群，机器人完全不回话，日志里也没有线索 |
+| 根因 | `_group_allowed()` 用 `logger.debug` 静默 `return` |
+| 修复 | 改为首次遇到时打 WARNING，带群号、当前白名单和修复方法（`bb049a7`） |
+| 状态 | ✅ 已修复 |
+
+---
+
+## B4：单账号无法自测（已规避）
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 用机器人自己的号发消息，机器人不响应 |
+| 根因 | `reportSelfMessage=false` 时自身消息不上报；且 `post_type` 是 `message_sent`，与 `message` 不同分支 |
+| 处置 | 用第二个 QQ 号测试；或临时开 `reportSelfMessage`（自测后记得关） |
+| 状态 | ✅ 已规避，文档化 |
+
+---
+
+## 通用诊断脚本位置
+
+| 问题 | 先看哪里 |
+|---|---|
+| 机器人不回话 | `bot.py` 窗口日志 → 有没有「配置检查」「不在白名单」「触发限流」 |
+| 协议端掉了 | `NeroNet\app\*\data\logs\neronet-<日期>.log` |
+| QQ 掉线/退出 | 上面 B2 的抓现场脚本 |
+| 模型报错 | `bot.py` 日志里的 `模型调用失败` 行 + `tools/test_deepseek.py` |
+| 配置是否生效 | `python tools/show_config.py` |
