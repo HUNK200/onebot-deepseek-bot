@@ -71,6 +71,11 @@ def _session_key(event: MessageEvent) -> tuple:
 
 _warned_groups: set[int] = set()
 
+# SUPERUSERS 不受限流约束：方便自己在群里反复调试
+_SUPERUSERS: frozenset[str] = frozenset(
+    str(uin) for uin in get_driver().config.superusers
+)
+
 
 def _group_allowed(event: MessageEvent) -> bool:
     """群白名单。
@@ -117,10 +122,12 @@ async def handle_chat(event: MessageEvent) -> None:
         await chat.finish(f"消息有点长，能压到 {MAX_INPUT_CHARS} 字以内吗？")
 
     key = _session_key(event)
-    if not limiter.allow(key):
+    # SUPERUSERS 豁免：自己调试时不必被限流卡住
+    if str(event.user_id) not in _SUPERUSERS and not limiter.allow(key):
         wait = limiter.retry_after(key)
         logger.info("触发限流 key=%s 需等待 %.0fs", key, wait)
-        await chat.finish(f"慢一点，{int(wait) + 1} 秒后再问我。")
+        seconds = max(1, int(wait) + 1)
+        await chat.finish(f"问得有点快，我一次只能答这么多～大概 {seconds} 秒后再叫我就行。")
 
     async def responder(messages: list[dict]) -> str:
         result = await client.chat(messages)
