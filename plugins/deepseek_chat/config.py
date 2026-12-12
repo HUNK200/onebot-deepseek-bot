@@ -1,10 +1,21 @@
-"""配置：从环境变量 / .env 读取，不依赖 NoneBot，方便单独测试。"""
+"""配置：从环境变量 / .env / secrets 文件读取，不依赖 NoneBot，方便单独测试。
+
+API Key 的优先级：
+    1. 环境变量或 .env 里的 DEEPSEEK_API_KEY
+    2. secrets/deepseek_api_key.txt（目录已被 .gitignore 排除）
+"""
 
 from __future__ import annotations
 
 import os
+import pathlib
 from dataclasses import dataclass
 from typing import Mapping
+
+# plugins/deepseek_chat/config.py -> 仓库根目录
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+DEFAULT_KEY_FILE = "secrets/deepseek_api_key.txt"
 
 DEFAULT_SYSTEM_PROMPT = (
     "你是一个 QQ 群里的 AI 助手，像一位懂行的群友，不是客服。\n"
@@ -61,6 +72,29 @@ def _load_dotenv() -> None:
     load_dotenv(override=False)
 
 
+def _read_key_file(path: str) -> str:
+    """读 key 文件：只取第一个非空、非 # 注释的行。"""
+    candidate = pathlib.Path(path)
+    if not candidate.is_absolute():
+        candidate = _REPO_ROOT / candidate
+    try:
+        with candidate.open(encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    return line
+    except OSError:
+        return ""
+    return ""
+
+
+def _resolve_api_key(env: Mapping[str, str]) -> str:
+    key = _text(env, "DEEPSEEK_API_KEY")
+    if key:
+        return key
+    return _read_key_file(_text(env, "DEEPSEEK_KEY_FILE", DEFAULT_KEY_FILE))
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     api_key: str = ""
@@ -85,7 +119,7 @@ class Settings:
             _load_dotenv()
             env = os.environ
         return cls(
-            api_key=_text(env, "DEEPSEEK_API_KEY"),
+            api_key=_resolve_api_key(env),
             base_url=_text(env, "DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
             model=_text(env, "DEEPSEEK_MODEL", "deepseek-flash"),
             temperature=_number(env, "DEEPSEEK_TEMPERATURE", 1.3, float),

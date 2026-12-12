@@ -12,6 +12,8 @@ LiteLoaderQQNT/
 .env
 .env.*
 !.env.example
+# API Key 等凭据的落地文件（不要入库）
+secrets/
 
 # 含真实值的本地记录（备份路径、校验值、QQ 号、Token 等），绝不入库
 docs/local/

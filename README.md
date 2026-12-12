@@ -189,6 +189,7 @@ DEEPSEEK_API_KEY=<你的 key>
 |---|---|
 | [docs/PLAN.md](docs/PLAN.md) | 整体计划：定位、背景事件、ADR、阶段、风险、待决问题 |
 | [docs/protocol-stack.md](docs/protocol-stack.md) | 协议栈台账：锁定版本、备份校验值、铁律、复检脚本、应急流程 |
+| [docs/qq-connect.md](docs/qq-connect.md) | **把 QQ 接上：完整流程**（锁定版本 → 绕过校验 → NeroNet → 验证 → 换小号） |
 | [docs/neronet-setup.md](docs/neronet-setup.md) | NeroNet 接入实录：校验、启动、OneBot 配置、三个坑 |
 | [docs/llbot-setup.md](docs/llbot-setup.md) | LLBot 接入实录（挂起中：需要 Auth Token 审核） |
 | [OneBot v11 标准](https://github.com/botuniverse/onebot-11) | 协议端与框架之间的唯一契约 |
