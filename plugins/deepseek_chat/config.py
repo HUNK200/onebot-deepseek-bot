@@ -1,8 +1,8 @@
-"""配置：从环境变量 / .env / secrets 文件读取，不依赖 NoneBot，方便单独测试。
+"""配置：从环境变量 / .env / secrets / persona 文件读取，不依赖 NoneBot。
 
-API Key 的优先级：
-    1. 环境变量或 .env 里的 DEEPSEEK_API_KEY
-    2. secrets/deepseek_api_key.txt（目录已被 .gitignore 排除）
+解析优先级：
+    API Key : DEEPSEEK_API_KEY（环境变量或 .env） > secrets/deepseek_api_key.txt
+    人设    : DEEPSEEK_SYSTEM_PROMPT（环境变量或 .env） > persona.md > 内置默认
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from typing import Mapping
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 DEFAULT_KEY_FILE = "secrets/deepseek_api_key.txt"
+DEFAULT_PERSONA_FILE = "persona.md"
 
 DEFAULT_SYSTEM_PROMPT = (
     "你是一个 QQ 群里的 AI 助手，像一位懂行的群友，不是客服。\n"
@@ -72,13 +73,15 @@ def _load_dotenv() -> None:
     load_dotenv(override=False)
 
 
+def _resolve_path(path: str) -> pathlib.Path:
+    candidate = pathlib.Path(path)
+    return candidate if candidate.is_absolute() else _REPO_ROOT / candidate
+
+
 def _read_key_file(path: str) -> str:
     """读 key 文件：只取第一个非空、非 # 注释的行。"""
-    candidate = pathlib.Path(path)
-    if not candidate.is_absolute():
-        candidate = _REPO_ROOT / candidate
     try:
-        with candidate.open(encoding="utf-8") as handle:
+        with _resolve_path(path).open(encoding="utf-8") as handle:
             for line in handle:
                 line = line.strip()
                 if line and not line.startswith("#"):
@@ -88,11 +91,31 @@ def _read_key_file(path: str) -> str:
     return ""
 
 
+def _read_persona_file(path: str) -> str:
+    """读人设文件：丢掉 # 开头的注释行，其余原样作为 system prompt。"""
+    try:
+        text = _resolve_path(path).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    body = "\n".join(
+        line for line in text.splitlines() if not line.lstrip().startswith("#")
+    ).strip()
+    return body
+
+
 def _resolve_api_key(env: Mapping[str, str]) -> str:
     key = _text(env, "DEEPSEEK_API_KEY")
     if key:
         return key
     return _read_key_file(_text(env, "DEEPSEEK_KEY_FILE", DEFAULT_KEY_FILE))
+
+
+def _resolve_system_prompt(env: Mapping[str, str]) -> str:
+    prompt = _text(env, "DEEPSEEK_SYSTEM_PROMPT")
+    if prompt:
+        return prompt
+    persona = _read_persona_file(_text(env, "BOT_PERSONA_FILE", DEFAULT_PERSONA_FILE))
+    return persona or DEFAULT_SYSTEM_PROMPT
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +149,7 @@ class Settings:
             max_tokens=_number(env, "DEEPSEEK_MAX_TOKENS", 800, int),
             timeout=_number(env, "DEEPSEEK_TIMEOUT", 60.0, float),
             max_retries=_number(env, "DEEPSEEK_MAX_RETRIES", 2, int),
-            system_prompt=_text(env, "DEEPSEEK_SYSTEM_PROMPT", DEFAULT_SYSTEM_PROMPT),
+            system_prompt=_resolve_system_prompt(env),
             allowed_groups=_group_ids(env, "BOT_ALLOWED_GROUPS"),
             rate_limit=_number(env, "BOT_RATE_LIMIT", 3, int),
             rate_window=_number(env, "BOT_RATE_WINDOW", 60.0, float),
@@ -142,6 +165,7 @@ class Settings:
             f"Settings(model={self.model!r}, base_url={self.base_url!r}, "
             f"api_key={masked}, temperature={self.temperature}, "
             f"max_tokens={self.max_tokens}, timeout={self.timeout}s, "
+            f"persona={len(self.system_prompt)}字, "
             f"allowed_groups={sorted(self.allowed_groups) or '不限制'}, "
             f"rate={self.rate_limit}/{self.rate_window}s)"
         )

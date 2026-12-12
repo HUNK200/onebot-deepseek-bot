@@ -15,6 +15,9 @@ LiteLoaderQQNT/
 # API Key 等凭据的落地文件（不要入库）
 secrets/
 
+# 个人人设（模板 persona.example.md 入库，实际使用的不入库）
+persona.md
+
 # 含真实值的本地记录（备份路径、校验值、QQ 号、Token 等），绝不入库
 docs/local/
 *.local.md
