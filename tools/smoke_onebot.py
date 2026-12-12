@@ -36,6 +36,34 @@ MAX_MSG = 32 * 1024 * 1024
 REPLY_PREFIX = "/echo"
 
 
+def load_token_from_json(path: str) -> str:
+    """从 NeroNet 的 OneBot 配置文件里读 accessToken。
+
+    避开 PowerShell 5.1 的编码坑：Get-Content 默认按 ANSI 读 UTF-8 文件，
+    会把中文读成乱码并破坏 JSON 结构。
+    """
+    import glob
+    import json as _json
+
+    paths = glob.glob(path) or [path]
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = _json.load(f)
+        except OSError as e:
+            raise SystemExit(f"读不到配置文件: {p} ({e})")
+        except ValueError as e:
+            raise SystemExit(f"配置文件不是合法 JSON: {p} ({e})")
+
+        nets = data.get("networks") or {}
+        for key in ("wsServers", "httpServers"):
+            for server in nets.get(key) or []:
+                token = server.get("accessToken")
+                if token:
+                    return token
+    raise SystemExit(f"在 {path} 里没找到 accessToken")
+
+
 # ---------------------------------------------------------------- 连接
 
 
@@ -240,12 +268,17 @@ def main() -> None:
     p.add_argument("--ws", default="ws://127.0.0.1:3001",
                    help="正向 WebSocket 地址（默认 ws://127.0.0.1:3001）")
     p.add_argument("--token", default="", help="Access Token，没有就留空")
+    p.add_argument("--token-json", default="",
+                   help="从 NeroNet 的 OneBot 配置文件读取 accessToken（支持通配符）")
     p.add_argument("--probe", action="store_true",
                    help="只探测版本/登录/状态，不进交互")
     p.add_argument("--connect-timeout", type=float, default=15.0)
     p.add_argument("--show-raw", type=int, default=3,
                    help="打印前 N 条原始事件，便于排查字段（默认 3）")
     args = p.parse_args()
+
+    if args.token_json:
+        args.token = load_token_from_json(args.token_json)
 
     try:
         sys.exit(asyncio.run(amain(args)))
