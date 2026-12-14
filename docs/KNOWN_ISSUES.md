@@ -254,7 +254,66 @@ Get-WinEvent -FilterHashtable @{
 
 ---
 
-### 结论（2026-12-12）
+### 结论（2026-12-14 更新）：**设备级风控**
+
+腾讯报错原文：
+
+> **设备存在外挂或者其他软件影响 QQ 正常使用**
+
+这是**设备维度**的判定，不是账号维度：
+
+| | 账号级风控 | **设备级风控（本次）** |
+|---|---|---|
+| 换号能否解决 | ✅ 能 | ❌ **不能**，同机换号照样被标记 |
+| 影响范围 | 单个账号 | 这台机器上的 QQ |
+| 解除方式 | 申诉 / 等冷却 | 清理第三方组件 + 等冷却 |
+
+#### 直接原因：换协议端时没回滚 LiteLoaderQQNT
+
+我们从 LLBot 换到 NeroNet 时，**没有清理上一套（LiteLoaderQQNT）的注入痕迹**，
+导致 QQ 同时留下：
+
+| 残留 | 为什么会被判「外挂」 |
+|---|---|
+| `package.json` 的 `main` → `./app_launcher/LiteLoader.js` | 每次启动都加载第三方插件加载器 |
+| `app_launcher/LiteLoader.js` | 注入入口文件（唯一多出来的文件） |
+| `QQNT.dll` / `wrapper.node` 被改过 | 文件与官方版本不一致 |
+| 同机的 NeroNet / LLQQNT / `%TEMP%\lucky-lillia-node` | 第三方组件痕迹 |
+
+> 这是操作疏漏：**换协议端的同时必须把上一套的注入痕迹清干净**。
+
+#### 恢复原版 QQ（解除设备标记的第一步）
+
+```powershell
+# 管理员 PowerShell；先退出 QQ
+Get-Process QQ,QQEX -ErrorAction SilentlyContinue | Stop-Process -Force
+
+$VER = 'C:\Program Files\Tencent\QQNT\versions\9.9.27-45758'
+$APP = "$VER\resources\app"
+$BK  = '<REPO>\vendor'
+
+Copy-Item "$BK\qqnt-orig\QQNT.dll"        "$VER\QQNT.dll"        -Force
+Copy-Item "$BK\qqnt-orig\wrapper.node"    "$APP\wrapper.node"    -Force
+Copy-Item "$BK\qqnt-app-package.json.bak" "$APP\package.json"    -Force
+Remove-Item "$APP\app_launcher" -Recurse -Force
+
+# 校验：应回到原始哈希
+Get-FileHash "$VER\QQNT.dll" -Algorithm SHA256        # 期望 A7FDBCA3…
+Get-FileHash "$APP\wrapper.node" -Algorithm SHA256    # 期望 586F2284…
+Select-String -Path "$APP\package.json" -Pattern '"main"'
+# 期望 ./application.asar/app_launcher/index.js
+```
+
+其他要清掉的第三方痕迹：
+
+- `<REPO>\NeroNet`、`<REPO>\LLQQNT`
+- `%TEMP%\lucky-lillia-node`
+- hosts 里那两行 `qqpatch` 建议删掉，让 QQ 恢复正常更新
+  （“停在旧版本不更新”本身也是异常信号）
+
+**清理完不要再装任何协议端**，正常使用 QQ 几天～一周，看限制是否解除。
+
+#### 原来的判断（保留供参考）
 
 假设 **H2 成立**：**小号被腾讯风控处置**，最终表现为要求身份审核。
 
