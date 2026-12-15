@@ -162,6 +162,21 @@ def test_memory_reset_group_only_clears_that_group() -> None:
     assert g2 == 2
 
 
+def test_map_file_with_bom() -> None:
+    """Windows PowerShell 的 UTF8 会带 BOM，读的时候要能消化。"""
+    with tempfile.TemporaryDirectory() as d:
+        root = pathlib.Path(d)
+        (root / "personas").mkdir(parents=True, exist_ok=True)
+        (root / "personas" / "tech.md").write_text("技术人设", encoding="utf-8")
+        (root / "personas.json").write_text('{"456": "tech"}', encoding="utf-8-sig")
+        reg = PersonaRegistry(
+            "默认人设",
+            persona_dir=str(root / "personas"),
+            map_file=str(root / "personas.json"),
+        )
+        assert reg.for_group(456)[0] == "tech"
+
+
 if __name__ == "__main__":
     failures = 0
     for name, fn in sorted(globals().items()):

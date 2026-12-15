@@ -65,7 +65,7 @@ class PersonaRegistry:
         if not self.map_path.exists():
             return {}
         try:
-            raw = json.loads(self.map_path.read_text(encoding="utf-8"))
+            raw = json.loads(self.map_path.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as exc:
             logger.warning("personas.json 解析失败（%s），按无映射处理", exc)
             return {}

@@ -94,7 +94,7 @@ def _read_key_file(path: str) -> str:
 def _read_persona_file(path: str) -> str:
     """读人设文件：丢掉 # 开头的注释行，其余原样作为 system prompt。"""
     try:
-        text = _resolve_path(path).read_text(encoding="utf-8")
+        text = _resolve_path(path).read_text(encoding="utf-8-sig")
     except OSError:
         return ""
     body = "\n".join(
