@@ -24,6 +24,10 @@ logs/
 # 群号 → 人设 的映射（含群号，不入库）
 personas.json
 
+# 个人人设文件（personas/README.md 入库，其余不入库）
+personas/*.md
+!personas/README.md
+
 # 含真实值的本地记录（备份路径、校验值、QQ 号、Token 等），绝不入库
 docs/local/
 *.local.md
