@@ -1,6 +1,7 @@
 """本地对话 CLI：不经过 QQ，直接和 deepseek_chat 的核心逻辑对话。
 
-用来测试：人设 / 记忆 / 限流 / 输出清洗 / 成本统计 —— 全都不需要 QQ 和协议端。
+用来测试：人设 / 多群多人设 / 记忆 / 限流 / 输出清洗 / 成本统计
+—— 全都不需要 QQ 和协议端。
 
 用法：
     python tools/chat_cli.py
@@ -11,7 +12,7 @@
     /help              显示命令
     /reset             清空当前会话上下文
     /user <id>         切换发言人（模拟另一个群友）
-    /group <id>        切换群
+    /group <id>        切换群（人设随群变化）
     /persona           看当前生效的人设
     /stats             本次会话统计
     /quit              退出
@@ -31,12 +32,13 @@ from client import DeepSeekClient, DeepSeekError, DeepSeekTimeout  # noqa: E402
 from config import Settings  # noqa: E402
 from guard import RateLimiter, clean_output  # noqa: E402
 from memory import ConversationMemory  # noqa: E402
+from personas import PersonaRegistry  # noqa: E402
 
 HELP = """命令：
   /help            显示本帮助
   /reset           清空当前会话上下文
   /user <id>       切换发言人（模拟另一个群友）
-  /group <id>      切换群
+  /group <id>      切换群（人设随群变化）
   /persona         查看当前人设
   /stats           本次会话统计
   /quit            退出
@@ -71,6 +73,11 @@ async def amain(args) -> int:
         max_chars=settings.max_history_chars,
         ttl=settings.session_ttl,
     )
+    personas = PersonaRegistry(
+        settings.system_prompt,
+        persona_dir=settings.persona_dir,
+        map_file=settings.persona_map_file,
+    )
     limiter = RateLimiter(settings.rate_limit, settings.rate_window)
 
     group: int = args.group
@@ -79,8 +86,9 @@ async def amain(args) -> int:
 
     try:
         while True:
+            persona_id, _ = personas.for_group(group)
             try:
-                line = input(f"[群{group} · 用户{user}] > ")
+                line = input(f"[群{group}·{persona_id} · 用户{user}] > ")
             except EOFError:
                 break
             except KeyboardInterrupt:
@@ -110,12 +118,13 @@ async def amain(args) -> int:
                 elif cmd == "/group":
                     try:
                         group = int(rest.strip())
-                        print(f"  ✅ 当前群 → {group}")
+                        pid, _ = personas.for_group(group)
+                        print(f"  ✅ 当前群 → {group}（人设：{pid}）")
                     except ValueError:
                         print("  用法：/group <数字>")
                 elif cmd == "/persona":
-                    body = settings.system_prompt
-                    print(f"  （{len(body)} 字）")
+                    pid, body = personas.for_group(group)
+                    print(f"  当前人设：{pid}（{len(body)} 字）　可用：{', '.join(personas.list_ids())}")
                     print("  " + body[:400].replace("\n", "\n  "))
                 elif cmd == "/stats":
                     print(
@@ -132,6 +141,7 @@ async def amain(args) -> int:
                 print(f"  ⏳ 触发限流，约 {limiter.retry_after(key):.0f} 秒后再试")
                 continue
 
+            persona_id, persona_prompt = personas.for_group(group)
             holder: dict = {}
 
             async def responder(messages: list[dict]) -> str:
@@ -140,7 +150,9 @@ async def amain(args) -> int:
                 return result.text
 
             try:
-                raw = await memory.run(key, line, responder)
+                raw = await memory.run(
+                    key, line, responder, system_prompt=persona_prompt
+                )
             except DeepSeekTimeout:
                 stats["errors"] += 1
                 print("  ❌ 模型超时")
@@ -159,8 +171,11 @@ async def amain(args) -> int:
             print(f"\n  🤖 {cleaned}\n")
             if cleaned != raw.strip():
                 print("  （原文含 Markdown/CQ 码，已被清洗）")
-            print(f"  tokens {r.prompt_tokens}+{r.completion_tokens} · "
-                  f"历史 {memory.turn_count(key)} 条 · 累计调用 {stats['calls']} 次\n")
+            print(
+                f"  tokens {r.prompt_tokens}+{r.completion_tokens} · "
+                f"人设 {persona_id} · 历史 {memory.turn_count(key)} 条 · "
+                f"累计调用 {stats['calls']} 次\n"
+            )
     finally:
         await client.aclose()
 

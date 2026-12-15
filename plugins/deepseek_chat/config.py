@@ -135,6 +135,8 @@ class Settings:
     reply_max_len: int = 500
     max_history_chars: int = 4000
     session_ttl: float = 1800.0
+    persona_dir: str = "personas"
+    persona_map_file: str = "personas.json"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -156,6 +158,8 @@ class Settings:
             reply_max_len=_number(env, "BOT_REPLY_MAX_LEN", 500, int),
             max_history_chars=_number(env, "BOT_MAX_HISTORY_CHARS", 4000, int),
             session_ttl=_number(env, "BOT_SESSION_TTL", 1800.0, float),
+            persona_dir=_text(env, "BOT_PERSONA_DIR", "personas"),
+            persona_map_file=_text(env, "BOT_PERSONA_MAP", "personas.json"),
         )
 
     def safe_repr(self) -> str:

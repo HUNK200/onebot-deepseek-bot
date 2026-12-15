@@ -172,7 +172,7 @@ async def run() -> int:
             "BOT_RATE_LIMIT": "100",
             "BOT_RATE_WINDOW": "60",
             "BOT_SESSION_TTL": "600",
-            "SUPERUSERS": "[]",
+            "SUPERUSERS": f"[\"{USER_ID}\"]",
         }
     )
 
@@ -259,6 +259,19 @@ async def run() -> int:
         await bot.push(bot.build_group_message("第二条"))
         await asyncio.wait_for(_wait_sent(bot), timeout=25)
         check("连续对话仍能回复", bool(bot.sent))
+
+        # 场景 5：/persona 命令（测试用户是 SUPERUSER，能过权限）
+        bot.sent.clear()
+        await bot.push(bot.build_group_message("/persona"))
+        await asyncio.wait_for(_wait_sent(bot), timeout=25)
+        _params = (bot.sent[-1].get("params") or {})
+        persona_reply = segment_text(_params.get("message"))
+        check("/persona 命令有回复", bool(persona_reply))
+        check(
+            "/persona 显示本群人设",
+            "本群人设" in persona_reply,
+            persona_reply[:60].replace("\n", " / "),
+        )
 
     finally:
         if proc is not None and proc.returncode is None:

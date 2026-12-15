@@ -49,6 +49,29 @@
 解析顺序：`DEEPSEEK_SYSTEM_PROMPT` > `persona.md` > 内置默认。
 人设随每次请求发送，**越长越贵**；300~600 字足够。
 
+#### 多群 / 多人设（可选）
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `BOT_PERSONA_DIR` | `personas` | 按群人设目录（里面放 `<id>.md`） |
+| `BOT_PERSONA_MAP` | `personas.json` | 群号 → 人设 id 的映射文件（含群号，**不入库**） |
+
+解析优先级：
+
+```
+personas.json[群号] → personas/<id>.md
+        ↓ 没有映射 / 文件不存在
+persona.md
+        ↓ 不存在
+内置默认
+```
+
+- 群内切换：`/persona`（看当前）、`/persona list`、`/persona <id>`、`/persona default`
+  （权限：群主 / 管理员 / SUPERUSER）
+- **切换后会自动清空该群所有用户的上下文**（否则旧人格的对话会残留）
+- 同一套人设可被多个群复用（映射指向同一个 id）
+- 写法与目录约定见 `personas/README.md`
+
 ### 2.4 限流（你最可能想调的）
 
 | 参数 | 代码默认 | `.env.example` | 说明 |

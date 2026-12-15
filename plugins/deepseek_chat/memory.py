@@ -5,6 +5,7 @@
 - 按字符预算裁剪（从头丢最老的一轮）
 - TTL 过期自动清空，避免用一周前的上下文回答今天的问题
 - 每个会话一把 asyncio.Lock：同一会话的请求串行，不同会话互不阻塞
+- system prompt 可在调用 run() 时覆盖（多群 / 多人设用）
 """
 
 from __future__ import annotations
@@ -86,11 +87,16 @@ class ConversationMemory:
         key: Hashable,
         user_text: str,
         responder: Responder,
+        *,
+        system_prompt: str | None = None,
     ) -> str:
         """把用户消息交给 responder（它返回回复文本），并记录整轮对话。
 
         responder 收到的是完整的 messages（system + 历史 + 本轮 user）。
+        system_prompt 不为 None 时用它替代默认的人设提示词（多群 / 多人设）。
         """
+        prompt = self.system_prompt if system_prompt is None else system_prompt
+
         async with self._lock_for(key):
             now = self._clock()
             session = self._get(key, now)
@@ -98,7 +104,7 @@ class ConversationMemory:
             self._trim(session)
 
             messages: list[Message] = [
-                {"role": "system", "content": self.system_prompt},
+                {"role": "system", "content": prompt},
                 *[dict(turn) for turn in session.turns],
             ]
 
@@ -114,6 +120,20 @@ class ConversationMemory:
         session = self._sessions.pop(key, None)
         self._locks.pop(key, None)
         return session is not None
+
+    def reset_group(self, group_id: int) -> int:
+        """清空某个群下所有用户的会话，返回清理数量（切人设时用）。"""
+        keys = [
+            key
+            for key in list(self._sessions)
+            if isinstance(key, tuple)
+            and len(key) >= 2
+            and key[0] == "group"
+            and key[1] == group_id
+        ]
+        for key in keys:
+            self.reset(key)
+        return len(keys)
 
     def purge_expired(self) -> int:
         """清掉所有过期会话，返回清理数量。"""

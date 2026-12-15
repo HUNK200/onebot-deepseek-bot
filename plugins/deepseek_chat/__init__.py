@@ -1,9 +1,10 @@
 """deepseek_chat —— 被 @ 时调用 DeepSeek 回复。
 
 职责边界：
-- 本文件：NoneBot 事件绑定、群白名单、限流、错误兜底
+- 本文件：NoneBot 事件绑定、群白名单、限流、错误兜底、/reset /persona 命令
 - client.py：模型调用（超时/重试/用量）
 - memory.py：会话上下文
+- personas.py：多群/多人设（群号 → 人设 id → 提示词）
 - guard.py：输出清洗与限流
 """
 
@@ -17,6 +18,7 @@ from nonebot.adapters.onebot.v11 import (
     MessageEvent,
     MessageSegment,
 )
+from nonebot.adapters.onebot.v11.permission import GROUP_ADMIN, GROUP_OWNER
 from nonebot.permission import SUPERUSER
 from nonebot.rule import to_me
 
@@ -24,6 +26,7 @@ from .client import DeepSeekClient, DeepSeekError, DeepSeekTimeout
 from .config import Settings
 from .guard import RateLimiter, clean_output
 from .memory import ConversationMemory
+from .personas import DEFAULT_ID, PersonaRegistry
 
 logger = logging.getLogger("deepseek_chat")
 
@@ -43,6 +46,12 @@ memory = ConversationMemory(
     settings.system_prompt,
     max_chars=settings.max_history_chars,
     ttl=settings.session_ttl,
+)
+
+personas = PersonaRegistry(
+    settings.system_prompt,
+    persona_dir=settings.persona_dir,
+    map_file=settings.persona_map_file,
 )
 
 limiter = RateLimiter(settings.rate_limit, settings.rate_window)
@@ -67,6 +76,12 @@ def _session_key(event: MessageEvent) -> tuple:
     if isinstance(event, GroupMessageEvent):
         return ("group", event.group_id, event.user_id)
     return ("private", event.user_id)
+
+
+def _persona_for(event: MessageEvent) -> tuple[str, str]:
+    """该事件所在会话应当使用的人设 (id, prompt)。私聊用默认人设。"""
+    group_id = event.group_id if isinstance(event, GroupMessageEvent) else None
+    return personas.for_group(group_id)
 
 
 _warned_groups: set[int] = set()
@@ -129,11 +144,14 @@ async def handle_chat(event: MessageEvent) -> None:
         seconds = max(1, int(wait) + 1)
         await chat.finish(f"问得有点快，我一次只能答这么多～大概 {seconds} 秒后再叫我就行。")
 
+    persona_id, persona_prompt = _persona_for(event)
+
     async def responder(messages: list[dict]) -> str:
         result = await client.chat(messages)
         logger.info(
-            "模型回复 model=%s tokens=%d+%d finish=%s",
+            "模型回复 model=%s persona=%s tokens=%d+%d finish=%s",
             result.model,
+            persona_id,
             result.prompt_tokens,
             result.completion_tokens,
             result.finish_reason,
@@ -141,7 +159,7 @@ async def handle_chat(event: MessageEvent) -> None:
         return result.text
 
     try:
-        reply = await memory.run(key, text, responder)
+        reply = await memory.run(key, text, responder, system_prompt=persona_prompt)
     except DeepSeekTimeout:
         logger.warning("模型调用超时 key=%s", key)
         await chat.finish("我这边超时了，稍后再试一次。")
@@ -168,6 +186,56 @@ async def handle_reset(event: MessageEvent) -> None:
     await reset_cmd.finish("这个会话本来就没有上下文。")
 
 
+# ------------------------------------------------------------------ /persona
+
+_persona_perm = SUPERUSER | GROUP_ADMIN | GROUP_OWNER
+
+persona_cmd = on_command(
+    "persona", rule=to_me(), permission=_persona_perm, priority=10, block=True
+)
+
+
+def _command_arg(event: MessageEvent) -> str:
+    """取命令后面的第一个参数（on_command 已保证首词是命令）。"""
+    text = event.get_plaintext().strip()
+    parts = text.split(maxsplit=1)
+    return parts[1].strip() if len(parts) > 1 else ""
+
+
+@persona_cmd.handle()
+async def handle_persona(event: MessageEvent) -> None:
+    if not isinstance(event, GroupMessageEvent):
+        await persona_cmd.finish("这个命令只能在群里用。")
+
+    arg = _command_arg(event)
+    ids = personas.list_ids()
+
+    if not arg:
+        current = personas.current_id(event.group_id)
+        await persona_cmd.finish(
+            f"本群人设：{current}\n"
+            f"可用：{', '.join(ids)}\n"
+            f"切换：/persona <id>    恢复默认：/persona {DEFAULT_ID}"
+        )
+
+    if arg.lower() in ("list", "列表"):
+        await persona_cmd.finish("可用人设：" + ", ".join(ids))
+
+    if arg not in ids:
+        await persona_cmd.finish(
+            f"没有叫人设「{arg}」的，可用：{', '.join(ids)}"
+        )
+
+    personas.set_group(event.group_id, arg)
+    cleared = memory.reset_group(event.group_id)
+    logger.info(
+        "群 %s 人设切换为 %s（清空 %d 个会话）", event.group_id, arg, cleared
+    )
+    await persona_cmd.finish(
+        f"本群人设已切换为「{arg}」，清空了 {cleared} 个会话上下文。"
+    )
+
+
 # ------------------------------------------------------------------ 生命周期
 
 
@@ -177,6 +245,7 @@ driver = get_driver()
 @driver.on_startup
 async def _on_startup() -> None:
     logger.info("deepseek_chat 已加载 | %s", settings.safe_repr())
+    logger.info("可用人设：%s", personas.list_ids())
     # 参数合理性检查：不阻止启动，但要让问题在日志里一眼可见
     for note in settings.check():
         logger.warning("配置检查: %s", note)
