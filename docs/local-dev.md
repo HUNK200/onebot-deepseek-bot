@@ -176,6 +176,22 @@ python tests\test_e2e_local.py
 
 ---
 
+## 验证记录
+
+| 日期 | 方式 | 结果 |
+|---|---|---|
+| 2026-12-15 | 本地人工测试（第 1~5 步） | ✅ 全部符合预期 |
+
+| # | 项 | 结果 |
+|---|---|---|
+| 1 | `tools/show_config.py` 参数检查 | ✅ 无告警 |
+| 2 | `tools/test_deepseek.py` 连通性 | ✅ 有回复 |
+| 3 | `tools/chat_cli.py` 人设 / 记忆 / 多用户 / reset | ✅ 10 条命令全对 |
+| 4 | `tools/fake_onebot.py` + `bot.py`（@ 触发 / 引用 / 白名单 / 不 @） | ✅ 5 个场景全对 |
+| 5 | `tests/test_e2e_local.py` | ✅ 9 项断言全过 |
+
+---
+
 ## 相关文档
 
 - [config.md](config.md) —— 参数手册
