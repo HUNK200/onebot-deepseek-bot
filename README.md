@@ -197,6 +197,7 @@ DEEPSEEK_API_KEY=<你的 key>
 | [docs/config.md](docs/config.md) | **参数手册**：限流 / 额度 / 记忆 / 输出，含三套预设与校验规则 |
 | [docs/RETRO.md](docs/RETRO.md) | **复盘与技术栈**：复盘流程、坑表、技术栈清单、学习路线 |
 | [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | **已知问题**：睡眠中断、QQ 进程周期性消失（未定位）及其诊断脚本 |
+| [docs/local-dev.md](docs/local-dev.md) | **本地开发与测试**：不接 QQ 也能开发（本地对话 CLI / 假 OneBot 协议端） |
 | [docs/neronet-setup.md](docs/neronet-setup.md) | NeroNet 接入实录：校验、启动、OneBot 配置、三个坑 |
 | [docs/llbot-setup.md](docs/llbot-setup.md) | LLBot 接入实录（挂起中：需要 Auth Token 审核） |
 | [OneBot v11 标准](https://github.com/botuniverse/onebot-11) | 协议端与框架之间的唯一契约 |
