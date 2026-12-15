@@ -200,7 +200,11 @@ class FakeOneBot:
                 line = await loop.run_in_executor(
                     None, input, f"[假QQ 群{self.group_id} · 用户{self.user_id}] 发消息 > "
                 )
-            except (EOFError, KeyboardInterrupt):
+            except EOFError:
+                # 没有 stdin（后台运行 / 管道）时不要退出，改为无交互继续提供服务
+                self.stdin_closed = True
+                break
+            except KeyboardInterrupt:
                 break
 
             line = line.strip()
@@ -244,6 +248,9 @@ async def amain(args) -> int:
         print("请另开一个终端运行： python bot.py")
         print("=" * 64)
         await bot.repl()
+        if getattr(bot, "stdin_closed", False):
+            print("  (stdin 已关闭：继续以无交互模式运行，Ctrl+C 退出)")
+            await asyncio.Event().wait()
     return 0
 
 
