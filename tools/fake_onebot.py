@@ -64,6 +64,23 @@ class FakeOneBot:
             return
 
         self.clients.add(ws)
+        # OneBot v11 握手：必须先发 lifecycle/connect 元事件，
+        # NoneBot 的适配器收到它才会创建 Bot 实例；否则后续消息会被丢弃。
+        try:
+            await ws.send(
+                json.dumps(
+                    {
+                        "time": int(time.time()),
+                        "self_id": self.self_id,
+                        "post_type": "meta_event",
+                        "meta_event_type": "lifecycle",
+                        "sub_type": "connect",
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        except Exception:  # noqa: BLE001
+            pass
         print(f"  ✅ NoneBot 已连接（当前 {len(self.clients)} 个连接）")
 
         try:
@@ -90,7 +107,7 @@ class FakeOneBot:
             result = {"app_name": "FakeOneBot", "app_version": "0.1", "protocol_version": "v11"}
         elif action == "get_status":
             result = {"online": True, "good": True}
-        elif action in ("send_group_msg", "send_private_msg"):
+        elif action in ("send_group_msg", "send_private_msg", "send_msg"):
             text = self._message_text(params.get("message"))
             where = params.get("group_id") or params.get("user_id")
             print(f"\n  📤 机器人发出 → {action} 目标={where}")

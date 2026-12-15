@@ -111,6 +111,46 @@ python tools\fake_onebot.py --port 3002
 
 ---
 
+## C. 端到端自动化测试（`tests/test_e2e_local.py`）
+
+一条命令跑完整链路，**不需要 QQ、不花 token**：
+
+```powershell
+python tests\test_e2e_local.py
+```
+
+它做的事：
+
+1. 起一个**假 DeepSeek**（本机 HTTP，固定返回 `这是本地测试回复。`）
+2. 起一个**假 OneBot**（本机 WS）
+3. 以子进程启动 `bot.py`，用环境变量把上面两个地址指过去
+4. 推 4 种事件，断言机器人的行为
+
+**9 项断言**：
+
+| 断言 | 说明 |
+|---|---|
+| bot.py 能连上假协议端 | 连接 + lifecycle 握手 |
+| @ 触发：收到发送消息的 API 调用 | `send_msg` / `send_group_msg` |
+| 回复发往正确的群 | group_id 校验 |
+| 回复内容是假模型文本 | 走完了 DeepSeek 客户端 |
+| 回复带引用段（reply） | 引用回复 |
+| 引用的是原消息 id | message_id 校验 |
+| 非白名单群不回复 | 白名单 |
+| 没有 @ 时不回复 | to_me 规则 |
+| 连续对话仍能回复 | 第 2 轮依然工作 |
+
+**两处容易踩的 OneBot v11 细节**（已在假协议端处理好）：
+
+| 细节 | 说明 |
+|---|---|
+| 必须先发 `meta_event / lifecycle / connect` | 否则 NoneBot 不创建 `Bot` 实例，后续消息全部被丢弃 |
+| 适配器发的是 `send_msg` 而不是 `send_group_msg` | 两者都要兼容 |
+
+日志文件：`docs/local/e2e-bot.log`（已 gitignore）。
+
+---
+
 ## 能测什么 / 不能测什么
 
 | 能 ✅ | 不能 ❌ |
